@@ -49,7 +49,8 @@ object SfxLibrary {
     }
 
     /**
-     * Mixes built-in Track 7 SFX clips into one stereo WAV track spanning [totalDurationMs].
+     * Mixes built-in Track 7 SFX clips into one stereo WAV track spanning [totalDurationMs]
+     * using chunked streaming (constant low memory — safe on low-end 2–3 GB RAM devices even for 10-minute videos).
      * Returns null if there are no active unmuted SFX cues.
      */
     suspend fun buildMixedSfxTrackWav(
@@ -63,20 +64,19 @@ object SfxLibrary {
 
         val clampedTotalMs = totalDurationMs.coerceIn(1_000L, 600_000L)
         val totalSamples = ((clampedTotalMs * SAMPLE_RATE) / 1000L).toInt()
-        val mix = FloatArray(totalSamples)
-
         val cachedWaveforms = mutableMapOf<BuiltInSfx, FloatArray>()
-        for (clip in active) {
-            val sfx = parseBuiltInSfx(clip.assetUri) ?: continue
+
+        data class PreparedCue(val startIdx: Int, val endIdx: Int, val gain: Float, val wave: FloatArray)
+        val prepared = active.mapNotNull { clip ->
+            val sfx = parseBuiltInSfx(clip.assetUri) ?: return@mapNotNull null
             val wave = cachedWaveforms.getOrPut(sfx) { synthesizeMonoSamples(sfx) }
             val startIdx = ((clip.startMs.coerceAtLeast(0L) * SAMPLE_RATE) / 1000L).toInt()
-            val clipGain = (clip.volume.toFloat() * masterSfxVolume).coerceIn(0f, 1.5f)
-            for (i in wave.indices) {
-                val target = startIdx + i
-                if (target >= totalSamples) break
-                mix[target] = (mix[target] + wave[i] * clipGain).coerceIn(-1.0f, 1.0f)
-            }
+            if (startIdx >= totalSamples) return@mapNotNull null
+            val endIdx = (startIdx + wave.size).coerceAtMost(totalSamples)
+            val gain = (clip.volume.toFloat() * masterSfxVolume).coerceIn(0f, 1.5f)
+            PreparedCue(startIdx, endIdx, gain, wave)
         }
+        if (prepared.isEmpty()) return@withContext null
 
         val dir = File(context.cacheDir, "sfx").apply { mkdirs() }
         val outFile = File(dir, "track7_mix_${System.currentTimeMillis()}.wav")
@@ -86,7 +86,56 @@ object SfxLibrary {
                 f.delete()
             }
         }
-        writeStereoWav(outFile, mix, mix)
+
+        val dataBytes = totalSamples * CHANNELS * 2
+        val byteRate = SAMPLE_RATE * CHANNELS * 2
+        val chunkSize = 2_048
+        val chunkMix = FloatArray(chunkSize)
+        val pcmBuf = ByteBuffer.allocate(chunkSize * CHANNELS * 2).order(ByteOrder.LITTLE_ENDIAN)
+
+        BufferedOutputStream(FileOutputStream(outFile), 16_384).use { out ->
+            val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+                put("RIFF".toByteArray(Charsets.US_ASCII))
+                putInt(36 + dataBytes)
+                put("WAVE".toByteArray(Charsets.US_ASCII))
+                put("fmt ".toByteArray(Charsets.US_ASCII))
+                putInt(16)
+                putShort(1)
+                putShort(CHANNELS.toShort())
+                putInt(SAMPLE_RATE)
+                putInt(byteRate)
+                putShort((CHANNELS * 2).toShort())
+                putShort(16)
+                put("data".toByteArray(Charsets.US_ASCII))
+                putInt(dataBytes)
+            }
+            out.write(header.array())
+
+            var offset = 0
+            while (offset < totalSamples) {
+                val count = minOf(chunkSize, totalSamples - offset)
+                val chunkEnd = offset + count
+                chunkMix.fill(0f, 0, count)
+
+                for (cue in prepared) {
+                    if (cue.endIdx <= offset || cue.startIdx >= chunkEnd) continue
+                    val mixStart = maxOf(offset, cue.startIdx)
+                    val mixEnd = minOf(chunkEnd, cue.endIdx)
+                    for (pos in mixStart until mixEnd) {
+                        chunkMix[pos - offset] = (chunkMix[pos - offset] + cue.wave[pos - cue.startIdx] * cue.gain).coerceIn(-1f, 1f)
+                    }
+                }
+
+                pcmBuf.clear()
+                for (i in 0 until count) {
+                    val s = (chunkMix[i] * 32_767f).toInt().coerceIn(-32_768, 32_767).toShort()
+                    pcmBuf.putShort(s)
+                    pcmBuf.putShort(s)
+                }
+                out.write(pcmBuf.array(), 0, pcmBuf.position())
+                offset = chunkEnd
+            }
+        }
         Uri.fromFile(outFile)
     }
 

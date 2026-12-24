@@ -73,7 +73,20 @@ object StudioVideoEffects {
                     val retriever = MediaMetadataRetriever()
                     try {
                         retriever.setDataSource(context, uri)
-                        retriever.getFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        val frame = retriever.getFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        if (frame != null && maxOf(frame.width, frame.height) > targetMax) {
+                            val scale = targetMax.toFloat() / maxOf(frame.width, frame.height).toFloat()
+                            val scaled = Bitmap.createScaledBitmap(
+                                frame,
+                                (frame.width * scale).toInt().coerceAtLeast(1),
+                                (frame.height * scale).toInt().coerceAtLeast(1),
+                                true
+                            )
+                            if (scaled !== frame) frame.recycle()
+                            scaled
+                        } else {
+                            frame
+                        }
                     } finally {
                         runCatching { retriever.release() }
                     }
@@ -203,6 +216,7 @@ object StudioVideoEffects {
         private val srcRect = Rect()
 
         override fun getBitmap(presentationTimeUs: Long): Bitmap {
+            if (reusableBitmap.isRecycled) return reusableBitmap
             val localMs = (presentationTimeUs / 1000L).coerceAtLeast(0L)
             val globalMs = sceneOffsetMs + localMs
             reusableBitmap.eraseColor(Color.TRANSPARENT)
@@ -250,6 +264,13 @@ object StudioVideoEffects {
             }
 
             return reusableBitmap
+        }
+
+        override fun release() {
+            super.release()
+            if (!reusableBitmap.isRecycled) {
+                reusableBitmap.recycle()
+            }
         }
 
         override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings =
