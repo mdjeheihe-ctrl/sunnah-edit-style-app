@@ -1,0 +1,120 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["main", "arena/**"]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Accept Android SDK licenses
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Create debug keystore
+        # app/build.gradle.kts signs debug builds with ${rootDir}/debug.keystore (git-ignored).
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build debug APK
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-configuration-cache 2>&1 | tee build.log || {
+            # Surface the real failure (Kotlin errors + Gradle "What went wrong") as one annotation
+            {
+              echo "Errors per file:"
+              grep -E "^e: " build.log | sed -E 's#^e: file://[^ ]*/app/src/#app/src/#; s#:([0-9]+):([0-9]+) .*##' | sort | uniq -c | sort -rn | head -30
+              echo "-----"
+              grep -E "^e: " build.log | sed -E 's#^e: file://[^ ]*/app/src/main/java/com/example/#e: #' | awk -F: '!seen[$2]++' | head -30
+              echo "-----"
+              sed -n '/What went wrong/,/Try:/p' build.log | head -40
+            } > errors.txt
+            msg=$(sed -e 's/%/%25/g' errors.txt | sed -e ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Build failed::${msg}"
+            exit 1
+          }
+
+      - name: Run unit tests (incl. app launch smoke test)
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --no-configuration-cache 2>&1 | tee test.log || {
+            python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          out = []
+          for f in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              for tc in ET.parse(f).getroot().iter("testcase"):
+                  for tag in ("failure", "error"):
+                      for el in tc.findall(tag):
+                          lines = (el.text or el.get("message") or "").splitlines()
+                          keep = [l for l in lines if not l.strip().startswith(("at org.junit", "at java.", "at jdk.", "at org.robolectric", "at sun.", "at com.android.internal"))]
+                          out.append(f"{tc.get('classname')}.{tc.get('name')}:\n" + "\n".join(keep[:25]))
+          if not out:
+              with open("test.log") as fh:
+                  out = [l.rstrip() for l in fh if "What went wrong" in l or l.startswith("e: ")][:20] or ["Unit tests failed (see log)"]
+          msg = "\n\n".join(out)[:12000].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+          print(f"::error title=Unit tests failed::{msg}")
+          PY
+            exit 1
+          }
+
+      - name: Rename APK
+        id: apk
+        run: |
+          SRC=$(ls app/build/outputs/apk/debug/*.apk | head -n1)
+          DEST="NoorCut-debug-${GITHUB_SHA::7}.apk"
+          cp "$SRC" "$DEST"
+          echo "path=$DEST" >> "$GITHUB_OUTPUT"
+          ls -lh "$DEST"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoorCut-debug-apk
+          path: ${{ steps.apk.outputs.path }}
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="apk-build-${{ github.run_number }}"
+          gh release create "$TAG" "${{ steps.apk.outputs.path }}" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "NoorCut APK (build ${{ github.run_number }})" \
+            --notes "Debug APK built automatically from ${GITHUB_REF_NAME} @ ${GITHUB_SHA::7}. Download the .apk below and install it on your Android phone (allow 'Install unknown apps')."

@@ -25,8 +25,22 @@ import java.util.UUID
 
 class StudioRepository(context: Context) {
 
-    private val databaseId = context.applicationContext.getString(R.string.firestore_database_id)
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(databaseId)
+    private val appContext = context.applicationContext
+
+    /**
+     * When Firebase isn't bundled in the build (no google-services.json), every call is served
+     * by an on-device store instead of Firestore, so the app works offline instead of crashing.
+     */
+    private val local: LocalStudioStore? =
+        if (FirebaseAvailability.isConfigured(appContext)) null else LocalStudioStore.get(appContext)
+
+    /** True when projects are stored on this device only (Firebase not configured). */
+    val isLocalMode: Boolean get() = local != null
+
+    private val databaseId = appContext.getString(R.string.firestore_database_id)
+
+    // Lazy: FirebaseFirestore.getInstance() throws when Firebase isn't initialized.
+    private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance(databaseId) }
 
     private fun requireUserId(): String =
         Firebase.auth.currentUser?.uid
@@ -53,7 +67,7 @@ class StudioRepository(context: Context) {
 
     // -------- Projects --------
 
-    fun observeProjects(uid: String): Flow<List<StudioProject>> =
+    fun observeProjects(uid: String): Flow<List<StudioProject>> = local?.observeProjects(uid) ?:
         userProjectsRef(uid)
             .orderBy("updatedAt", Query.Direction.DESCENDING)
             .snapshots()
@@ -69,7 +83,7 @@ class StudioRepository(context: Context) {
                 emit(emptyList())
             }
 
-    suspend fun createProject(project: StudioProject): Result<StudioProject> = try {
+    suspend fun createProject(project: StudioProject): Result<StudioProject> = local?.createProject(project) ?: try {
         val uid = requireUserId()
         val id = project.id.takeIf { it.isNotBlank() } ?: newDocId("proj")
         val path = "users/$uid/projects/$id"
@@ -83,7 +97,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun updateProject(projectId: String, updates: Map<String, Any?>): Result<Unit> = try {
+    suspend fun updateProject(projectId: String, updates: Map<String, Any?>): Result<Unit> = local?.updateProject(projectId, updates) ?: try {
         val uid = requireUserId()
         val safeUpdates = updates.toMutableMap().apply {
             remove("id")
@@ -101,7 +115,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun deleteProject(projectId: String): Result<Unit> = try {
+    suspend fun deleteProject(projectId: String): Result<Unit> = local?.deleteProject(projectId) ?: try {
         val uid = requireUserId()
         // Delete child scenes & subtitles first in bounded batches
         val scenes = projectScenesRef(uid, projectId).get().await().documents
@@ -154,7 +168,7 @@ class StudioRepository(context: Context) {
 
     // -------- Scenes --------
 
-    fun observeScenes(uid: String, projectId: String): Flow<List<SceneClip>> =
+    fun observeScenes(uid: String, projectId: String): Flow<List<SceneClip>> = local?.observeScenes(uid, projectId) ?:
         projectScenesRef(uid, projectId)
             .orderBy("orderIndex", Query.Direction.ASCENDING)
             .snapshots()
@@ -170,7 +184,7 @@ class StudioRepository(context: Context) {
                 emit(emptyList())
             }
 
-    suspend fun upsertScene(projectId: String, scene: SceneClip): Result<SceneClip> = try {
+    suspend fun upsertScene(projectId: String, scene: SceneClip): Result<SceneClip> = local?.upsertScene(projectId, scene) ?: try {
         val uid = requireUserId()
         val id = scene.id.takeIf { it.isNotBlank() } ?: newDocId("scn")
         val ref = projectScenesRef(uid, projectId).document(id)
@@ -188,7 +202,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun updateSceneFields(projectId: String, sceneId: String, updates: Map<String, Any?>): Result<Unit> = try {
+    suspend fun updateSceneFields(projectId: String, sceneId: String, updates: Map<String, Any?>): Result<Unit> = local?.updateSceneFields(projectId, sceneId, updates) ?: try {
         val uid = requireUserId()
         val safeUpdates = updates.toMutableMap().apply {
             remove("id")
@@ -206,7 +220,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun replaceAllScenes(projectId: String, newScenes: List<SceneClip>): Result<List<SceneClip>> = try {
+    suspend fun replaceAllScenes(projectId: String, newScenes: List<SceneClip>): Result<List<SceneClip>> = local?.replaceAllScenes(projectId, newScenes) ?: try {
         val uid = requireUserId()
         val existingDocs = projectScenesRef(uid, projectId).get().await().documents
         val assigned = newScenes.take(200).mapIndexed { index, sc ->
@@ -234,7 +248,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun deleteScene(projectId: String, sceneId: String): Result<Unit> = try {
+    suspend fun deleteScene(projectId: String, sceneId: String): Result<Unit> = local?.deleteScene(projectId, sceneId) ?: try {
         val uid = requireUserId()
         projectScenesRef(uid, projectId).document(sceneId).delete().await()
         Result.success(Unit)
@@ -308,7 +322,7 @@ class StudioRepository(context: Context) {
 
     // -------- Subtitles --------
 
-    fun observeSubtitles(uid: String, projectId: String): Flow<List<SubtitleCue>> =
+    fun observeSubtitles(uid: String, projectId: String): Flow<List<SubtitleCue>> = local?.observeSubtitles(uid, projectId) ?:
         projectSubtitlesRef(uid, projectId)
             .orderBy("startMs", Query.Direction.ASCENDING)
             .snapshots()
@@ -324,7 +338,7 @@ class StudioRepository(context: Context) {
                 emit(emptyList())
             }
 
-    suspend fun upsertSubtitle(projectId: String, cue: SubtitleCue): Result<SubtitleCue> = try {
+    suspend fun upsertSubtitle(projectId: String, cue: SubtitleCue): Result<SubtitleCue> = local?.upsertSubtitle(projectId, cue) ?: try {
         val uid = requireUserId()
         val id = cue.id.takeIf { it.isNotBlank() } ?: newDocId("sub")
         val ref = projectSubtitlesRef(uid, projectId).document(id)
@@ -354,7 +368,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun replaceAllSubtitles(projectId: String, cues: List<SubtitleCue>): Result<List<SubtitleCue>> = try {
+    suspend fun replaceAllSubtitles(projectId: String, cues: List<SubtitleCue>): Result<List<SubtitleCue>> = local?.replaceAllSubtitles(projectId, cues) ?: try {
         val uid = requireUserId()
         val existingDocs = projectSubtitlesRef(uid, projectId).get().await().documents
         val assigned = cues.filter { it.text.isNotBlank() }.take(300).map { cue ->
@@ -375,7 +389,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun deleteSubtitle(projectId: String, subtitleId: String): Result<Unit> = try {
+    suspend fun deleteSubtitle(projectId: String, subtitleId: String): Result<Unit> = local?.deleteSubtitle(projectId, subtitleId) ?: try {
         val uid = requireUserId()
         projectSubtitlesRef(uid, projectId).document(subtitleId).delete().await()
         Result.success(Unit)
@@ -404,7 +418,7 @@ class StudioRepository(context: Context) {
 
     // -------- Media Library --------
 
-    fun observeMedia(uid: String): Flow<List<MediaLibraryItem>> =
+    fun observeMedia(uid: String): Flow<List<MediaLibraryItem>> = local?.observeMedia(uid) ?:
         userMediaRef(uid)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .snapshots()
@@ -420,7 +434,7 @@ class StudioRepository(context: Context) {
                 emit(emptyList())
             }
 
-    suspend fun addMediaAsset(item: MediaLibraryItem): Result<MediaLibraryItem> = try {
+    suspend fun addMediaAsset(item: MediaLibraryItem): Result<MediaLibraryItem> = local?.addMediaAsset(item) ?: try {
         val uid = requireUserId()
         val id = item.id.takeIf { it.isNotBlank() } ?: newDocId("med")
         val payload = mapOf(
@@ -446,7 +460,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun deleteMediaAsset(mediaId: String): Result<Unit> = try {
+    suspend fun deleteMediaAsset(mediaId: String): Result<Unit> = local?.deleteMediaAsset(mediaId) ?: try {
         val uid = requireUserId()
         userMediaRef(uid).document(mediaId).delete().await()
         Result.success(Unit)
@@ -459,7 +473,7 @@ class StudioRepository(context: Context) {
 
     // -------- Exports --------
 
-    fun observeExports(uid: String): Flow<List<ExportRecord>> =
+    fun observeExports(uid: String): Flow<List<ExportRecord>> = local?.observeExports(uid) ?:
         userExportsRef(uid)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .snapshots()
@@ -475,7 +489,7 @@ class StudioRepository(context: Context) {
                 emit(emptyList())
             }
 
-    suspend fun createExportRecord(record: ExportRecord): Result<ExportRecord> = try {
+    suspend fun createExportRecord(record: ExportRecord): Result<ExportRecord> = local?.createExportRecord(record) ?: try {
         val uid = requireUserId()
         val id = record.id.takeIf { it.isNotBlank() } ?: newDocId("exp")
         val payload = mapOf(
@@ -502,7 +516,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun updateExportRecord(exportId: String, updates: Map<String, Any?>): Result<Unit> = try {
+    suspend fun updateExportRecord(exportId: String, updates: Map<String, Any?>): Result<Unit> = local?.updateExportRecord(exportId, updates) ?: try {
         val uid = requireUserId()
         val safeUpdates = updates.toMutableMap().apply {
             remove("id")
@@ -520,7 +534,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun deleteExportRecord(exportId: String): Result<Unit> = try {
+    suspend fun deleteExportRecord(exportId: String): Result<Unit> = local?.deleteExportRecord(exportId) ?: try {
         val uid = requireUserId()
         userExportsRef(uid).document(exportId).delete().await()
         Result.success(Unit)
@@ -533,7 +547,7 @@ class StudioRepository(context: Context) {
 
     // -------- Templates --------
 
-    fun observeTemplates(uid: String): Flow<List<StudioTemplate>> =
+    fun observeTemplates(uid: String): Flow<List<StudioTemplate>> = local?.observeTemplates(uid) ?:
         userTemplatesRef(uid)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .snapshots()
@@ -549,7 +563,7 @@ class StudioRepository(context: Context) {
                 emit(emptyList())
             }
 
-    suspend fun saveTemplate(template: StudioTemplate): Result<StudioTemplate> = try {
+    suspend fun saveTemplate(template: StudioTemplate): Result<StudioTemplate> = local?.saveTemplate(template) ?: try {
         val uid = requireUserId()
         val id = template.id.takeIf { it.isNotBlank() } ?: newDocId("tpl")
         val payload = mapOf(
@@ -573,7 +587,7 @@ class StudioRepository(context: Context) {
         Result.failure(e)
     }
 
-    suspend fun deleteTemplate(templateId: String): Result<Unit> = try {
+    suspend fun deleteTemplate(templateId: String): Result<Unit> = local?.deleteTemplate(templateId) ?: try {
         val uid = requireUserId()
         userTemplatesRef(uid).document(templateId).delete().await()
         Result.success(Unit)
