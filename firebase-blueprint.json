@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Video Project",
+      "description": "User video editing project brief, script, voiceover metadata, audio mix, and pipeline status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Project title." },
+        "topic": { "type": "string", "description": "Video topic summary." },
+        "script": { "type": "string", "description": "Complete narration script." },
+        "format": { "type": "string", "enum": ["LANDSCAPE_16_9", "PORTRAIT_9_16", "SQUARE_1_1"] },
+        "editingStyle": { "type": "string", "enum": ["DOCUMENTARY", "DYNAMIC_YOUTUBE", "AUTO"] },
+        "quality": { "type": "string", "enum": ["HD_720P", "FHD_1080P"] },
+        "language": { "type": "string" },
+        "voiceoverUri": { "type": "string" },
+        "voiceoverName": { "type": "string" },
+        "voiceoverDurationMs": { "type": "integer" },
+        "bgMusicUri": { "type": "string" },
+        "bgMusicName": { "type": "string" },
+        "bgMusicEnabled": { "type": "boolean" },
+        "voiceoverVolume": { "type": "number" },
+        "bgMusicVolume": { "type": "number" },
+        "sfxVolume": { "type": "number" },
+        "audioDuckingAmount": { "type": "number" },
+        "fadeInMs": { "type": "integer" },
+        "fadeOutMs": { "type": "integer" },
+        "subtitlesEnabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["DRAFT", "ANALYZED", "STORYBOARD_READY", "ASSEMBLED", "RENDERING", "EXPORTED", "FAILED"] },
+        "currentStage": { "type": "integer" },
+        "thumbnailUri": { "type": "string" },
+        "aiNotes": { "type": "string" },
+        "sceneCount": { "type": "integer" },
+        "lastExportPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "format", "editingStyle", "quality", "language", "status", "createdAt", "updatedAt"]
+    },
+    "Scene": {
+      "title": "Timeline Scene Clip",
+      "description": "Storyboard scene and independently editable multi-track timeline element.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "trackIndex": { "type": "integer" },
+        "title": { "type": "string" },
+        "startMs": { "type": "integer" },
+        "endMs": { "type": "integer" },
+        "narrationSegment": { "type": "string" },
+        "visualDescription": { "type": "string" },
+        "searchKeywords": { "type": "string" },
+        "recommendedAssetType": { "type": "string", "enum": ["STOCK_VIDEO", "IMAGE", "AI_IMAGE", "SCREEN_RECORDING", "SCREENSHOT", "MOTION_GRAPHIC", "AI_VIDEO", "PLACEHOLDER"] },
+        "onScreenText": { "type": "string" },
+        "animationSuggestion": { "type": "string", "enum": ["NONE", "KEN_BURNS", "PUNCH_ZOOM", "SLIDE_UP", "FADE_IN", "HIGHLIGHT_PULSE"] },
+        "transitionSuggestion": { "type": "string", "enum": ["CUT", "CROSSFADE", "FLASH", "DIP_BLACK", "SLIDE"] },
+        "assetSource": { "type": "string" },
+        "assetStatus": { "type": "string", "enum": ["PENDING", "READY", "MISSING", "PLACEHOLDER", "GENERATING", "FAILED"] },
+        "assetUri": { "type": "string" },
+        "assetThumbnailUri": { "type": "string" },
+        "assetMimeType": { "type": "string" },
+        "assetCredit": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "volume": { "type": "number" },
+        "muted": { "type": "boolean" },
+        "opacity": { "type": "number" },
+        "speed": { "type": "number" },
+        "cropScale": { "type": "number" },
+        "textColorHex": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "orderIndex", "trackIndex", "title", "startMs", "endMs", "recommendedAssetType", "assetStatus", "createdAt", "updatedAt"]
+    },
+    "Subtitle": {
+      "title": "Subtitle Cue",
+      "description": "Synchronized subtitle segment on Track 4.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "startMs": { "type": "integer" },
+        "endMs": { "type": "integer" },
+        "text": { "type": "string" },
+        "position": { "type": "string", "enum": ["TOP", "CENTER", "BOTTOM"] },
+        "fontStyle": { "type": "string", "enum": ["CLEAN_SANS", "EDITORIAL_SERIF", "TECH_DISPLAY", "MONO_CAPTION"] },
+        "fontSizeSp": { "type": "integer" },
+        "textColorHex": { "type": "string" },
+        "bgColorHex": { "type": "string" },
+        "highlightWord": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "startMs", "endMs", "text", "position", "fontStyle", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "Media Library Asset",
+      "description": "Reference to uploaded or AI-generated media assets.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "uri": { "type": "string" },
+        "assetType": { "type": "string", "enum": ["STOCK_VIDEO", "IMAGE", "AI_IMAGE", "SCREEN_RECORDING", "SCREENSHOT", "AUDIO", "SFX"] },
+        "mimeType": { "type": "string" },
+        "durationMs": { "type": "integer" },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "sizeBytes": { "type": "integer" },
+        "source": { "type": "string" },
+        "license": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "uri", "assetType", "createdAt"]
+    },
+    "ExportRecord": {
+      "title": "Export Record",
+      "description": "Render job status and exported MP4 metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "outputFilePath": { "type": "string" },
+        "galleryUri": { "type": "string" },
+        "format": { "type": "string", "enum": ["LANDSCAPE_16_9", "PORTRAIT_9_16", "SQUARE_1_1"] },
+        "quality": { "type": "string", "enum": ["HD_720P", "FHD_1080P"] },
+        "durationMs": { "type": "integer" },
+        "sizeBytes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["QUEUED", "RENDERING", "COMPLETED", "FAILED"] },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "projectName", "format", "quality", "status", "createdAt", "updatedAt"]
+    },
+    "Template": {
+      "title": "Editing Template",
+      "description": "User-saved reusable editing preset.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "format": { "type": "string", "enum": ["LANDSCAPE_16_9", "PORTRAIT_9_16", "SQUARE_1_1"] },
+        "editingStyle": { "type": "string", "enum": ["DOCUMENTARY", "DYNAMIC_YOUTUBE", "AUTO"] },
+        "quality": { "type": "string", "enum": ["HD_720P", "FHD_1080P"] },
+        "audioDuckingAmount": { "type": "number" },
+        "bgMusicVolume": { "type": "number" },
+        "voiceoverVolume": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "format", "editingStyle", "quality", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User-owned AI Video Studio projects."
+    },
+    "/users/{userId}/projects/{projectId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/Scene" },
+      "description": "Scenes and editable timeline elements belonging to a project."
+    },
+    "/users/{userId}/projects/{projectId}/subtitles/{subtitleId}": {
+      "schema": { "$ref": "#/entities/Subtitle" },
+      "description": "Synchronized subtitle cues for a project."
+    },
+    "/users/{userId}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "User media library references."
+    },
+    "/users/{userId}/exports/{exportId}": {
+      "schema": { "$ref": "#/entities/ExportRecord" },
+      "description": "Render queue and MP4 export history records."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/Template" },
+      "description": "User-saved editing style templates."
+    }
+  }
+}

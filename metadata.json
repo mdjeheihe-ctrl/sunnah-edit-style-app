@@ -1,6 +1,6 @@
 {
-  "name": "NoorCut",
-  "description": "Short-form inspirational Sunnah Edit video studio with smart trimming, red/green visual cues, punchy captions, slowed/reverb audio mixing, and 9:16 export.",
+  "name": "AI Video Studio",
+  "description": "Full-stack AI-powered video editor with Gemini script analysis, storyboard planning, asset discovery, 7-track timeline editing, subtitles, audio ducking, and MP4 export.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

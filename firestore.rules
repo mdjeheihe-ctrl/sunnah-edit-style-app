@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidFormat(val) {
+      return val is string && val in ['LANDSCAPE_16_9', 'PORTRAIT_9_16', 'SQUARE_1_1'];
+    }
+
+    function isValidEditingStyle(val) {
+      return val is string && val in ['DOCUMENTARY', 'DYNAMIC_YOUTUBE', 'AUTO'];
+    }
+
+    function isValidQuality(val) {
+      return val is string && val in ['HD_720P', 'FHD_1080P'];
+    }
+
+    function isValidProjectStatus(val) {
+      return val is string && val in ['DRAFT', 'ANALYZED', 'STORYBOARD_READY', 'ASSEMBLED', 'RENDERING', 'EXPORTED', 'FAILED'];
+    }
+
+    function isValidAssetType(val) {
+      return val is string && val in ['STOCK_VIDEO', 'IMAGE', 'AI_IMAGE', 'SCREEN_RECORDING', 'SCREENSHOT', 'MOTION_GRAPHIC', 'AI_VIDEO', 'PLACEHOLDER'];
+    }
+
+    function isValidMediaAssetType(val) {
+      return val is string && val in ['STOCK_VIDEO', 'IMAGE', 'AI_IMAGE', 'SCREEN_RECORDING', 'SCREENSHOT', 'AUDIO', 'SFX'];
+    }
+
+    function isValidAssetStatus(val) {
+      return val is string && val in ['PENDING', 'READY', 'MISSING', 'PLACEHOLDER', 'GENERATING', 'FAILED'];
+    }
+
+    function isValidAnimation(val) {
+      return val is string && val in ['NONE', 'KEN_BURNS', 'PUNCH_ZOOM', 'SLIDE_UP', 'FADE_IN', 'HIGHLIGHT_PULSE'];
+    }
+
+    function isValidTransition(val) {
+      return val is string && val in ['CUT', 'CROSSFADE', 'FLASH', 'DIP_BLACK', 'SLIDE'];
+    }
+
+    function isValidExportStatus(val) {
+      return val is string && val in ['QUEUED', 'RENDERING', 'COMPLETED', 'FAILED'];
+    }
+
+    function isValidProject(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!('topic' in data) || (data.topic is string && data.topic.size() <= 240)) &&
+        (!('script' in data) || (data.script is string && data.script.size() <= 30000)) &&
+        isValidFormat(data.format) &&
+        isValidEditingStyle(data.editingStyle) &&
+        isValidQuality(data.quality) &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        isOptionalString(data, 'voiceoverUri', 1000) &&
+        isOptionalString(data, 'voiceoverName', 200) &&
+        (!('voiceoverDurationMs' in data) || (data.voiceoverDurationMs is int && data.voiceoverDurationMs >= 0)) &&
+        isOptionalString(data, 'bgMusicUri', 1000) &&
+        isOptionalString(data, 'bgMusicName', 200) &&
+        (!('bgMusicEnabled' in data) || data.bgMusicEnabled is bool) &&
+        (!('voiceoverVolume' in data) || (data.voiceoverVolume is number && data.voiceoverVolume >= 0 && data.voiceoverVolume <= 1.5)) &&
+        (!('bgMusicVolume' in data) || (data.bgMusicVolume is number && data.bgMusicVolume >= 0 && data.bgMusicVolume <= 1.5)) &&
+        (!('sfxVolume' in data) || (data.sfxVolume is number && data.sfxVolume >= 0 && data.sfxVolume <= 1.5)) &&
+        (!('audioDuckingAmount' in data) || (data.audioDuckingAmount is number && data.audioDuckingAmount >= 0 && data.audioDuckingAmount <= 1.0)) &&
+        (!('fadeInMs' in data) || (data.fadeInMs is int && data.fadeInMs >= 0 && data.fadeInMs <= 15000)) &&
+        (!('fadeOutMs' in data) || (data.fadeOutMs is int && data.fadeOutMs >= 0 && data.fadeOutMs <= 15000)) &&
+        (!('subtitlesEnabled' in data) || data.subtitlesEnabled is bool) &&
+        isValidProjectStatus(data.status) &&
+        (!('currentStage' in data) || (data.currentStage is int && data.currentStage >= 0 && data.currentStage <= 9)) &&
+        isOptionalString(data, 'thumbnailUri', 1000) &&
+        isOptionalString(data, 'aiNotes', 2000) &&
+        (!('sceneCount' in data) || (data.sceneCount is int && data.sceneCount >= 0 && data.sceneCount <= 200)) &&
+        isOptionalString(data, 'lastExportPath', 1000) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScene(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 500 &&
+        data.trackIndex is int && data.trackIndex >= 0 && data.trackIndex <= 6 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.startMs is int && data.startMs >= 0 &&
+        data.endMs is int && data.endMs >= data.startMs &&
+        (!('narrationSegment' in data) || (data.narrationSegment is string && data.narrationSegment.size() <= 4000)) &&
+        (!('visualDescription' in data) || (data.visualDescription is string && data.visualDescription.size() <= 2000)) &&
+        (!('searchKeywords' in data) || (data.searchKeywords is string && data.searchKeywords.size() <= 400)) &&
+        isValidAssetType(data.recommendedAssetType) &&
+        (!('onScreenText' in data) || (data.onScreenText is string && data.onScreenText.size() <= 300)) &&
+        (!('animationSuggestion' in data) || isValidAnimation(data.animationSuggestion)) &&
+        (!('transitionSuggestion' in data) || isValidTransition(data.transitionSuggestion)) &&
+        (!('assetSource' in data) || (data.assetSource is string && data.assetSource.size() <= 120)) &&
+        isValidAssetStatus(data.assetStatus) &&
+        isOptionalString(data, 'assetUri', 1000) &&
+        isOptionalString(data, 'assetThumbnailUri', 1000) &&
+        isOptionalString(data, 'assetMimeType', 100) &&
+        isOptionalString(data, 'assetCredit', 300) &&
+        (!('approved' in data) || data.approved is bool) &&
+        (!('volume' in data) || (data.volume is number && data.volume >= 0 && data.volume <= 1.5)) &&
+        (!('muted' in data) || data.muted is bool) &&
+        (!('opacity' in data) || (data.opacity is number && data.opacity >= 0 && data.opacity <= 1.0)) &&
+        (!('speed' in data) || (data.speed is number && data.speed >= 0.25 && data.speed <= 4.0)) &&
+        (!('cropScale' in data) || (data.cropScale is number && data.cropScale >= 1.0 && data.cropScale <= 2.5)) &&
+        (!('textColorHex' in data) || (data.textColorHex is string && data.textColorHex.size() <= 16)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubtitle(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+        data.startMs is int && data.startMs >= 0 &&
+        data.endMs is int && data.endMs >= data.startMs &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        data.position is string && data.position in ['TOP', 'CENTER', 'BOTTOM'] &&
+        data.fontStyle is string && data.fontStyle in ['CLEAN_SANS', 'EDITORIAL_SERIF', 'TECH_DISPLAY', 'MONO_CAPTION'] &&
+        (!('fontSizeSp' in data) || (data.fontSizeSp is int && data.fontSizeSp >= 10 && data.fontSizeSp <= 42)) &&
+        (!('textColorHex' in data) || (data.textColorHex is string && data.textColorHex.size() <= 16)) &&
+        (!('bgColorHex' in data) || (data.bgColorHex is string && data.bgColorHex.size() <= 16)) &&
+        (!('highlightWord' in data) || (data.highlightWord is string && data.highlightWord.size() <= 60)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.uri is string && data.uri.size() >= 1 && data.uri.size() <= 1000 &&
+        isValidMediaAssetType(data.assetType) &&
+        (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 100)) &&
+        (!('durationMs' in data) || (data.durationMs is int && data.durationMs >= 0)) &&
+        (!('width' in data) || (data.width is int && data.width >= 0)) &&
+        (!('height' in data) || (data.height is int && data.height >= 0)) &&
+        (!('sizeBytes' in data) || (data.sizeBytes is int && data.sizeBytes >= 0)) &&
+        (!('source' in data) || (data.source is string && data.source.size() <= 120)) &&
+        (!('license' in data) || (data.license is string && data.license.size() <= 200)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidExportRecord(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+        data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 120 &&
+        isOptionalString(data, 'outputFilePath', 1000) &&
+        isOptionalString(data, 'galleryUri', 1000) &&
+        isValidFormat(data.format) &&
+        isValidQuality(data.quality) &&
+        (!('durationMs' in data) || (data.durationMs is int && data.durationMs >= 0)) &&
+        (!('sizeBytes' in data) || (data.sizeBytes is int && data.sizeBytes >= 0)) &&
+        isValidExportStatus(data.status) &&
+        isOptionalString(data, 'errorMessage', 1000) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTemplate(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+        isValidFormat(data.format) &&
+        isValidEditingStyle(data.editingStyle) &&
+        isValidQuality(data.quality) &&
+        (!('audioDuckingAmount' in data) || (data.audioDuckingAmount is number && data.audioDuckingAmount >= 0 && data.audioDuckingAmount <= 1.0)) &&
+        (!('bgMusicVolume' in data) || (data.bgMusicVolume is number && data.bgMusicVolume >= 0 && data.bgMusicVolume <= 1.5)) &&
+        (!('voiceoverVolume' in data) || (data.voiceoverVolume is number && data.voiceoverVolume >= 0 && data.voiceoverVolume <= 1.5)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow create: if isOwner(userId) && isValidId(projectId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'name', 'format', 'editingStyle', 'quality', 'language', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'topic', 'script', 'format', 'editingStyle', 'quality', 'language',
+          'voiceoverUri', 'voiceoverName', 'voiceoverDurationMs', 'bgMusicUri', 'bgMusicName',
+          'bgMusicEnabled', 'voiceoverVolume', 'bgMusicVolume', 'sfxVolume', 'audioDuckingAmount',
+          'fadeInMs', 'fadeOutMs', 'subtitlesEnabled', 'status', 'currentStage', 'thumbnailUri',
+          'aiNotes', 'sceneCount', 'lastExportPath', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidProject(incoming());
+      allow update: if isOwner(userId) && isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'topic', 'script', 'format', 'editingStyle', 'quality', 'language',
+          'voiceoverUri', 'voiceoverName', 'voiceoverDurationMs', 'bgMusicUri', 'bgMusicName',
+          'bgMusicEnabled', 'voiceoverVolume', 'bgMusicVolume', 'sfxVolume', 'audioDuckingAmount',
+          'fadeInMs', 'fadeOutMs', 'subtitlesEnabled', 'status', 'currentStage', 'thumbnailUri',
+          'aiNotes', 'sceneCount', 'lastExportPath', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      match /scenes/{sceneId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+        allow create: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().projectId == projectId &&
+          incoming().keys().hasAll(['userId', 'projectId', 'orderIndex', 'trackIndex', 'title', 'startMs', 'endMs', 'recommendedAssetType', 'assetStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'projectId', 'orderIndex', 'trackIndex', 'title', 'startMs', 'endMs',
+            'narrationSegment', 'visualDescription', 'searchKeywords', 'recommendedAssetType',
+            'onScreenText', 'animationSuggestion', 'transitionSuggestion', 'assetSource',
+            'assetStatus', 'assetUri', 'assetThumbnailUri', 'assetMimeType', 'assetCredit',
+            'approved', 'volume', 'muted', 'opacity', 'speed', 'cropScale', 'textColorHex',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidScene(incoming());
+        allow update: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId) &&
+          isValidScene(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderIndex', 'trackIndex', 'title', 'startMs', 'endMs',
+            'narrationSegment', 'visualDescription', 'searchKeywords', 'recommendedAssetType',
+            'onScreenText', 'animationSuggestion', 'transitionSuggestion', 'assetSource',
+            'assetStatus', 'assetUri', 'assetThumbnailUri', 'assetMimeType', 'assetCredit',
+            'approved', 'volume', 'muted', 'opacity', 'speed', 'cropScale', 'textColorHex',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+      }
+
+      match /subtitles/{subtitleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(subtitleId);
+        allow create: if isOwner(userId) && isValidId(projectId) && isValidId(subtitleId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().projectId == projectId &&
+          incoming().keys().hasAll(['userId', 'projectId', 'startMs', 'endMs', 'text', 'position', 'fontStyle', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'projectId', 'startMs', 'endMs', 'text', 'position', 'fontStyle',
+            'fontSizeSp', 'textColorHex', 'bgColorHex', 'highlightWord', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSubtitle(incoming());
+        allow update: if isOwner(userId) && isValidId(projectId) && isValidId(subtitleId) &&
+          isValidSubtitle(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'startMs', 'endMs', 'text', 'position', 'fontStyle',
+            'fontSizeSp', 'textColorHex', 'bgColorHex', 'highlightWord', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(subtitleId);
+      }
+    }
+
+    match /users/{userId}/media/{mediaId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(mediaId);
+      allow create: if isOwner(userId) && isValidId(mediaId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'title', 'uri', 'assetType', 'createdAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'uri', 'assetType', 'mimeType', 'durationMs',
+          'width', 'height', 'sizeBytes', 'source', 'license', 'createdAt'
+        ]) &&
+        isValidMediaAsset(incoming());
+      allow delete: if isOwner(userId) && isValidId(mediaId);
+    }
+
+    match /users/{userId}/exports/{exportId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(exportId);
+      allow create: if isOwner(userId) && isValidId(exportId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'projectId', 'projectName', 'format', 'quality', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'projectId', 'projectName', 'outputFilePath', 'galleryUri',
+          'format', 'quality', 'durationMs', 'sizeBytes', 'status', 'errorMessage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidExportRecord(incoming());
+      allow update: if isOwner(userId) && isValidId(exportId) &&
+        isValidExportRecord(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().projectId == existing().projectId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'outputFilePath', 'galleryUri', 'durationMs', 'sizeBytes', 'status', 'errorMessage', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(exportId);
+    }
+
+    match /users/{userId}/templates/{templateId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(templateId);
+      allow create: if isOwner(userId) && isValidId(templateId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'name', 'format', 'editingStyle', 'quality', 'createdAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'description', 'format', 'editingStyle', 'quality',
+          'audioDuckingAmount', 'bgMusicVolume', 'voiceoverVolume', 'createdAt'
+        ]) &&
+        isValidTemplate(incoming());
+      allow delete: if isOwner(userId) && isValidId(templateId);
+    }
+  }
+}

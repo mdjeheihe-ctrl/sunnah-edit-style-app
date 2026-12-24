@@ -2,23 +2,34 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// NoorCut Studio Obsidian & Warm Gold / Emerald / Crimson Palette
-val StudioObsidian = Color(0xFF0A0D12)
-val StudioSurface = Color(0xFF121720)
-val StudioSurfaceElevated = Color(0xFF1B222F)
-val StudioSurfaceHighlight = Color(0xFF242D3D)
-val StudioOutline = Color(0xFF2E384B)
+// AI Video Studio — Dark Pro NLE Palette (Charcoal, Panel Slate, Electric Blue & Controlled Red)
+val StudioBlack = Color(0xFF0A0C10)
+val StudioCharcoal = Color(0xFF11151D)
+val StudioPanel = Color(0xFF171C26)
+val StudioPanelElevated = Color(0xFF1F2633)
+val StudioPanelHover = Color(0xFF283142)
+val StudioBorder = Color(0xFF2B3345)
 
-val SunnahGold = Color(0xFFE8B954)
-val SunnahGoldContainer = Color(0xFF3A2D12)
-val SunnahOnGold = Color(0xFF1E1403)
+val ElectricBlue = Color(0xFF3B82F6)
+val ElectricBlueBright = Color(0xFF60A5FA)
+val ElectricBlueContainer = Color(0xFF172B4D)
+val OnElectricBlue = Color(0xFFFFFFFF)
 
-val EmeraldCue = Color(0xFF10B981)
-val EmeraldCueContainer = Color(0xFF0B3226)
+val CinemaRed = Color(0xFFEF4444)
+val CinemaRedContainer = Color(0xFF3D1518)
 
-val CrimsonCue = Color(0xFFEF4444)
-val CrimsonCueContainer = Color(0xFF3B1214)
+val EmeraldReady = Color(0xFF10B981)
+val EmeraldContainer = Color(0xFF0D3326)
 
-val TextPrimary = Color(0xFFF4F6F9)
-val TextSecondary = Color(0xFF9AA5B8)
-val TextMuted = Color(0xFF667389)
+val AmberWarning = Color(0xFFF59E0B)
+val AmberContainer = Color(0xFF3B2808)
+
+val TrackPurple = Color(0xFF8B5CF6)
+val TrackCyan = Color(0xFF06B6D4)
+val TrackAmber = Color(0xFFF59E0B)
+val TrackEmerald = Color(0xFF10B981)
+val TrackPink = Color(0xFFEC4899)
+
+val TextPrimary = Color(0xFFF4F6FA)
+val TextSecondary = Color(0xFFA0ABBE)
+val TextMuted = Color(0xFF6B778D)

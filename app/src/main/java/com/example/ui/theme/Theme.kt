@@ -7,51 +7,51 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val NoorCutDarkColorScheme = darkColorScheme(
-    primary = SunnahGold,
-    onPrimary = SunnahOnGold,
-    primaryContainer = SunnahGoldContainer,
-    onPrimaryContainer = SunnahGold,
-    secondary = EmeraldCue,
-    onSecondary = StudioObsidian,
-    secondaryContainer = EmeraldCueContainer,
-    onSecondaryContainer = EmeraldCue,
-    tertiary = CrimsonCue,
-    onTertiary = TextPrimary,
-    tertiaryContainer = CrimsonCueContainer,
-    onTertiaryContainer = CrimsonCue,
-    background = StudioObsidian,
+private val AiVideoStudioColorScheme = darkColorScheme(
+    primary = ElectricBlue,
+    onPrimary = OnElectricBlue,
+    primaryContainer = ElectricBlueContainer,
+    onPrimaryContainer = ElectricBlueBright,
+    secondary = CinemaRed,
+    onSecondary = TextPrimary,
+    secondaryContainer = CinemaRedContainer,
+    onSecondaryContainer = CinemaRed,
+    tertiary = EmeraldReady,
+    onTertiary = StudioBlack,
+    tertiaryContainer = EmeraldContainer,
+    onTertiaryContainer = EmeraldReady,
+    background = StudioBlack,
     onBackground = TextPrimary,
-    surface = StudioSurface,
+    surface = StudioCharcoal,
     onSurface = TextPrimary,
-    surfaceVariant = StudioSurfaceElevated,
+    surfaceVariant = StudioPanel,
     onSurfaceVariant = TextSecondary,
-    surfaceContainerLow = StudioSurface,
-    surfaceContainer = StudioSurfaceElevated,
-    surfaceContainerHigh = StudioSurfaceHighlight,
-    outline = StudioOutline,
-    outlineVariant = StudioOutline.copy(alpha = 0.6f),
-    error = CrimsonCue,
+    surfaceContainerLow = StudioCharcoal,
+    surfaceContainer = StudioPanel,
+    surfaceContainerHigh = StudioPanelElevated,
+    outline = StudioBorder,
+    outlineVariant = StudioBorder.copy(alpha = 0.6f),
+    error = CinemaRed,
     onError = TextPrimary,
-    errorContainer = CrimsonCueContainer,
-    onErrorContainer = CrimsonCue
+    errorContainer = CinemaRedContainer,
+    onErrorContainer = CinemaRed
 )
 
-private val NoorCutShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+private val StudioShapes = Shapes(
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(22.dp)
 )
 
 @Composable
-fun NoorCutTheme(
+fun StudioTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = NoorCutDarkColorScheme,
-        typography = NoorCutTypography,
-        shapes = NoorCutShapes,
+        colorScheme = AiVideoStudioColorScheme,
+        typography = StudioTypography,
+        shapes = StudioShapes,
         content = content
     )
 }
