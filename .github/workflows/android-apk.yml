@@ -54,10 +54,14 @@ jobs:
         run: |
           set -o pipefail
           gradle :app:assembleDebug --no-configuration-cache 2>&1 | tee build.log || {
-            # Surface the important part of the failure as annotations
-            grep -E "^e: |error:|What went wrong|FAILURE|Could not|> " build.log | head -40 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+            # Surface the real failure (Kotlin errors + Gradle "What went wrong") as one annotation
+            {
+              grep -E "^e: " build.log | head -60
+              echo "-----"
+              sed -n '/What went wrong/,/Try:/p' build.log | head -40
+            } > errors.txt
+            msg=$(sed -e 's/%/%25/g' errors.txt | sed -e ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Build failed::${msg}"
             exit 1
           }
 
