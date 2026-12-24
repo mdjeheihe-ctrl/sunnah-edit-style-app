@@ -68,6 +68,31 @@ jobs:
             exit 1
           }
 
+      - name: Run unit tests (incl. app launch smoke test)
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --no-configuration-cache 2>&1 | tee test.log || {
+            python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          out = []
+          for f in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              for tc in ET.parse(f).getroot().iter("testcase"):
+                  for tag in ("failure", "error"):
+                      for el in tc.findall(tag):
+                          lines = (el.text or el.get("message") or "").splitlines()
+                          keep = [l for l in lines if not l.strip().startswith(("at org.junit", "at java.", "at jdk.", "at org.robolectric", "at sun.", "at com.android.internal"))]
+                          out.append(f"{tc.get('classname')}.{tc.get('name')}:\n" + "\n".join(keep[:25]))
+          if not out:
+              with open("test.log") as fh:
+                  out = [l.rstrip() for l in fh if "What went wrong" in l or l.startswith("e: ")][:20] or ["Unit tests failed (see log)"]
+          msg = "\n\n".join(out)[:12000].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+          print(f"::error title=Unit tests failed::{msg}")
+          PY
+            exit 1
+          }
+
       - name: Rename APK
         id: apk
         run: |

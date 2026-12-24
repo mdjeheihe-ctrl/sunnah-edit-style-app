@@ -153,6 +153,13 @@ class StudioAppViewModel(
     private val redoStack = ArrayDeque<EditorSnapshot>()
 
     init {
+        if (repository.isLocalMode) {
+            _uiState.update {
+                it.copy(
+                    snackbarMessage = "Offline mode: Firebase isn't set up in this build, so projects are saved on this device and AI features are unavailable."
+                )
+            }
+        }
         viewModelScope.launch {
             preferences.defaultsFlow.collect { defaults ->
                 _uiState.update { it.copy(defaultPrefs = defaults) }

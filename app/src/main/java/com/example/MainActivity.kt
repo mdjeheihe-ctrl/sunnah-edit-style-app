@@ -23,6 +23,8 @@ import androidx.credentials.CredentialManager
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOut
+import com.example.data.FirebaseAvailability
+import com.example.data.LOCAL_USER_ID
 import com.example.data.configureAppCheck
 import com.example.ui.AiVideoStudioApp
 import com.example.ui.screens.AuthScreen
@@ -56,6 +58,23 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AppContent() {
+    val context = LocalContext.current
+    val firebaseReady = remember { FirebaseAvailability.isConfigured(context) }
+    if (firebaseReady) {
+        FirebaseAppContent()
+    } else {
+        // No google-services.json in this build: skip Google Sign-In and keep projects on-device.
+        AiVideoStudioApp(
+            userId = LOCAL_USER_ID,
+            userDisplayName = "Guest",
+            userEmail = null,
+            onSignOut = {}
+        )
+    }
+}
+
+@Composable
+private fun FirebaseAppContent() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
